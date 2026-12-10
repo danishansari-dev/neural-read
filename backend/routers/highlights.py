@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends, Header
 from pydantic import BaseModel
+from types import SimpleNamespace
 from typing import Optional, List
 from services.nlp import extract_highlights
 from services.embeddings import get_embedding, find_similar
@@ -20,20 +21,25 @@ class HighlightSave(BaseModel):
     source_title: str
     salience_score: float
 
+GUEST_USER = SimpleNamespace(
+    id="00000000-0000-0000-0000-000000000000",
+    email="guest@neuralread.local"
+)
+
 async def get_current_user(authorization: Optional[str] = Header(None)):
-    """Extract and verify user from JWT Authorization header."""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing or invalid token")
-    
+    """Return authenticated Supabase user when a valid token is provided, else fall back to guest user."""
+    if not authorization or not authorization.startswith("Bearer ") or supabase is None:
+        return GUEST_USER
+
     token = authorization.split(" ")[1]
     try:
-        # Verify JWT via Supabase Auth
         res = supabase.auth.get_user(token)
-        if not res or not res.user:
-           raise HTTPException(status_code=401, detail="Invalid token")
-        return res.user
-    except Exception as e:
-         raise HTTPException(status_code=401, detail=str(e))
+        if res and res.user:
+            return res.user
+    except Exception:
+        # Fall back to guest user while auth login is disabled
+        pass
+    return GUEST_USER
 
 @router.post("/extract")
 async def extract(request: ExtractRequest):
@@ -54,6 +60,8 @@ async def extract(request: ExtractRequest):
 @router.post("/save")
 async def save_highlight(highlight: HighlightSave, user = Depends(get_current_user)):
     """Save a highlight, generate its embedding, and identify connections."""
+    if supabase is None:
+        raise HTTPException(status_code=503, detail="Supabase is not configured")
     try:
         # 1. Get embedding
         embedding = get_embedding(highlight.sentence)
@@ -98,7 +106,9 @@ async def save_highlight(highlight: HighlightSave, user = Depends(get_current_us
 
 @router.get("/highlights")
 async def get_all_highlights(user = Depends(get_current_user)):
-    """Get all highlights for the authenticated user."""
+    """Get all highlights for the current user (or empty list when Supabase is not configured)."""
+    if supabase is None:
+        return []
     try:
         res = supabase.table("highlights").select("*").eq("user_id", user.id).order("created_at", desc=True).execute()
         return res.data
@@ -107,7 +117,9 @@ async def get_all_highlights(user = Depends(get_current_user)):
 
 @router.get("/connections")
 async def get_connections(user = Depends(get_current_user)):
-    """Get all strong connections for the authenticated user."""
+    """Get all strong connections for the current user (or empty list when Supabase is not configured)."""
+    if supabase is None:
+        return []
     try:
         res = supabase.table("connections").select("*").eq("user_id", user.id).gte("similarity_score", 0.82).execute()
         return res.data
