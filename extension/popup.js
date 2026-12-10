@@ -25,45 +25,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   /**
-   * Checks chrome.storage for an existing auth token and updates the UI.
-   * If not authenticated, automatically signs in using the test account credentials
-   * because the login screen has been disabled.
-   * @returns {Promise<void>} Resolves when the check and possible auto-auth are done
+   * Displays the connected state directly because auth login is disabled for now.
+   * @returns {Promise<void>} Resolves when UI state is updated
    */
   const checkAuth = async () => {
-    let { [CONFIG.TOKEN_KEY]: token, user_email: email } = await chrome.storage.local.get([CONFIG.TOKEN_KEY, 'user_email']);
-    
-    if (!token || !email) {
-      // Auto-authenticate with backend API using test account credentials
-      // because we disabled the manual sign-in interface.
-      try {
-        const res = await fetch(`${CONFIG.BACKEND_URL}/api/v1/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: 'neuralread.test@gmail.com', password: 'TestPass123!' })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          token = data.access_token;
-          email = 'neuralread.test@gmail.com';
-          await chrome.storage.local.set({ 
-            [CONFIG.TOKEN_KEY]: token,
-            user_email: email 
-          });
-        }
-      } catch (err) {
-        console.error('Auto extension auth failed:', err);
-      }
-    }
-
-    if (token && email) {
-      authView.style.display = 'none';
-      connectedView.style.display = 'block';
-      userEmailDisplay.textContent = email;
-    } else {
-      authView.style.display = 'block';
-      connectedView.style.display = 'none';
-    }
+    authView.style.display = 'none';
+    connectedView.style.display = 'block';
+    userEmailDisplay.textContent = 'Guest Mode (Auth Disabled)';
   };
 
   await checkAuth();
