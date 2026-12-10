@@ -26,6 +26,11 @@ export default function Graph() {
 
   useEffect(() => {
     async function fetchGraphData() {
+      if (!supabase) {
+        setData(MOCK_DATA);
+        setLoading(false);
+        return;
+      }
       try {
         const { data: session } = await supabase.auth.getSession();
         const { data: highlights, error: hErr } = await supabase.from('highlights').select('id, sentence, title').limit(50);
