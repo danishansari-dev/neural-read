@@ -9,14 +9,16 @@ export const API_URL = `${import.meta.env.VITE_BACKEND_URL || 'https://neural-re
  */
 export async function fetchHighlights() {
   const headers = {};
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+  if (supabase) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    } catch {
+      // Ignore Supabase session errors when auth is disabled
     }
-  } catch {
-    // Ignore Supabase session errors when auth is disabled
   }
 
   const res = await fetch(`${API_URL}/highlights`, { headers });
