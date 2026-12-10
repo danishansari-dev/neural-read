@@ -13,6 +13,7 @@ export default function Vault() {
     // After Google OAuth redirect, store the session token in localStorage
     // so the extension's background.js can pick it up via chrome.scripting.executeScript
     const sendTokenToExtension = async () => {
+      if (!supabase) return;
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.access_token) {
         localStorage.setItem('nr_token', session.access_token);
@@ -43,6 +44,10 @@ export default function Vault() {
    * @param {string} id - Highlight UUID
    */
   const deleteHighlight = async (id) => {
+    if (!supabase) {
+      alert('Supabase is not configured');
+      return;
+    }
     try {
       const { error } = await supabase
         .from('highlights')
